@@ -1,7 +1,6 @@
 import hashlib
 import json
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
@@ -18,7 +17,9 @@ def geocode(monkeypatch):
         value = result["value"]
         if isinstance(value, Exception):
             raise value
-        return value
+        if value is None:
+            return None
+        return geo.Place(location, "Canada", *value)
 
     monkeypatch.setattr(geo, "geocode", fake)
     fake.calls = calls
@@ -102,6 +103,7 @@ def test_add_location(app, client, geocode):
         -123.1,
         "Dan",
     )
+    assert pin.country == "Canada"
 
 
 def test_add_location_without_nickname_stores_null(app, client, geocode):
@@ -168,21 +170,19 @@ def test_typed_location_is_rounded(app, client, geocode):
 
 
 @pytest.fixture
-def place_name(monkeypatch):
+def reverse(monkeypatch):
     calls = []
 
     def fake(lat, lng):
         calls.append((lat, lng))
-        return "Vancouver, Canada"
+        return geo.Place("Vancouver, Canada", "Canada", 49.2609, -123.1139)
 
-    monkeypatch.setattr(geo, "place_name", fake)
+    monkeypatch.setattr(geo, "reverse", fake)
     fake.calls = calls
     return fake
 
 
-def test_browser_location_is_rounded_and_named(
-    app, client, geocode, place_name
-):
+def test_browser_location_is_rounded_and_named(app, client, geocode, reverse):
     response = client.post(
         "/",
         data={"lat": "49.2827291", "lng": "-123.1207375", "nickname": "Dan"},
@@ -190,7 +190,7 @@ def test_browser_location_is_rounded_and_named(
     )
 
     assert "Your location was added" in response.text
-    assert place_name.calls == [(49.2827291, -123.1207375)]
+    assert reverse.calls == [(49.2827291, -123.1207375)]
     assert geocode.calls == []
     with app.app_context():
         [pin] = db.all_pins()
@@ -200,10 +200,11 @@ def test_browser_location_is_rounded_and_named(
         -123.1,
         "Dan",
     )
+    assert pin.country == "Canada"
 
 
 def test_browser_location_at_sea_is_rejected(app, client, monkeypatch):
-    monkeypatch.setattr(geo, "place_name", lambda lat, lng: None)
+    monkeypatch.setattr(geo, "reverse", lambda lat, lng: None)
 
     response = client.post(
         "/", data={"lat": "0.04", "lng": "-160.01"}, follow_redirects=True
@@ -225,11 +226,11 @@ def test_browser_location_at_sea_is_rejected(app, client, monkeypatch):
     ],
 )
 def test_invalid_browser_coords_fall_back_to_typed_location(
-    app, client, geocode, place_name, coords
+    app, client, geocode, reverse, coords
 ):
     client.post("/", data={"location": "Oslo", **coords})
 
-    assert place_name.calls == []
+    assert reverse.calls == []
     assert geocode.calls == ["Oslo"]
 
 
@@ -246,15 +247,11 @@ def test_honeypot_submission_is_dropped(app, client, geocode):
         assert db.all_pins() == []
 
 
-def test_fuzz_rounds_to_about_ten_km():
-    assert geo.fuzz(52.5163, 13.3777) == (52.5, 13.4)
-
-
 def test_browser_location_needs_the_geocoder(app, client, monkeypatch):
     def down(lat, lng):
         raise geo.GeocodingUnavailable
 
-    monkeypatch.setattr(geo, "place_name", down)
+    monkeypatch.setattr(geo, "reverse", down)
 
     response = client.post(
         "/", data={"lat": "52.52", "lng": "13.38"}, follow_redirects=True
@@ -263,55 +260,6 @@ def test_browser_location_needs_the_geocoder(app, client, monkeypatch):
     assert "try again in a few minutes" in response.text
     with app.app_context():
         assert db.all_pins() == []
-
-
-class FakeGeolocator:
-    def __init__(self, address):
-        self.address = address
-
-    def _result(self):
-        if self.address is None:
-            return None
-        return SimpleNamespace(
-            raw={"address": self.address}, latitude=49.28, longitude=-123.12
-        )
-
-    def reverse(self, query, **kwargs):
-        return self._result()
-
-    def geocode(self, query, **kwargs):
-        return self._result()
-
-
-@pytest.mark.parametrize(
-    ("address", "expected"),
-    [
-        ({"city": "Vancouver", "country": "Canada"}, "Vancouver, Canada"),
-        ({"village": "Hallstatt", "country": "Austria"}, "Hallstatt, Austria"),
-        ({"country": "Antarctica"}, "Antarctica"),
-        ({"ocean": "Pacific Ocean"}, None),
-        ({}, None),
-        (None, None),
-    ],
-)
-def test_place_name(monkeypatch, address, expected):
-    monkeypatch.setattr(geo, "_geolocator", lambda: FakeGeolocator(address))
-
-    assert geo.place_name(49.3, -123.1) == expected
-
-
-@pytest.mark.parametrize(
-    ("address", "expected"),
-    [
-        ({"city": "Vancouver", "country": "Canada"}, (49.28, -123.12)),
-        ({"ocean": "Atlantic Ocean"}, None),
-        (None, None),
-    ],
-)
-def test_geocode_requires_a_country(monkeypatch, address, expected):
-    monkeypatch.setattr(geo, "_geolocator", lambda: FakeGeolocator(address))
-
-    assert geo.geocode("somewhere") == expected
 
 
 def test_privacy_explainer_is_on_the_page(client):

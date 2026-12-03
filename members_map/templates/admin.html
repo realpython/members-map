@@ -10,27 +10,56 @@
       <a href="{{ url_for('map.index') }}">View the map</a> ·
       <a href="{{ url_for('admin.export_json') }}">Download all pins as JSON</a>
     </p>
-    <input type="search" id="filter" placeholder="Filter by location or nickname"
-           aria-label="Filter pins" autofocus>
+    {% if unchecked %}
+      <p class="notice">
+        Pins not checked for a country yet: {{ "{:,}".format(unchecked) }}.
+        Run <code>heroku run -a members-map flask --app members_map check-pins</code>
+        (about one pin per second) to flag the ones out at sea.
+      </p>
+    {% endif %}
+    <div class="toolbar">
+      <input type="search" id="filter" placeholder="Filter by location or nickname"
+             aria-label="Filter pins" autofocus>
+      <select id="flag-filter" aria-label="Show">
+        <option value="">All pins</option>
+        <option value="flagged">Flagged ({{ flags | length }})</option>
+        {% for flag, count in counts.items() %}
+          <option value="{{ flag }}">{{ flag | capitalize }} ({{ count }})</option>
+        {% endfor %}
+      </select>
+      <form method="post" action="{{ url_for('admin.delete_pins') }}" id="bulk-delete">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button type="submit" class="danger" disabled>Delete selected</button>
+      </form>
+    </div>
     {% include "_flashes.html" %}
   </header>
   <main>
     <table>
       <thead>
         <tr>
+          <th><input type="checkbox" id="select-all" aria-label="Select all shown pins"></th>
           <th>ID</th>
           <th>Added (UTC)</th>
           <th>Location</th>
           <th>Nickname</th>
-          <th>Lat, lng</th>
+          <th>Country</th>
+          <th>Flags</th>
           <th></th>
         </tr>
       </thead>
       <tbody>
         {% for pin in pins %}
-          <tr data-search="{{ (pin.location ~ ' ' ~ (pin.nickname or '')) | lower }}">
+          {% set reasons = flags.get(pin.id, []) %}
+          <tr data-search="{{ (pin.location ~ ' ' ~ (pin.nickname or '')) | lower }}"
+              data-flags="{{ reasons | join('|') }}"
+              class="{{ 'flagged' if reasons }}">
+            <td>
+              <input type="checkbox" form="bulk-delete" name="id" value="{{ pin.id }}"
+                     aria-label="Select pin {{ pin.id }}">
+            </td>
             <td>{{ pin.id }}</td>
-            <td>{{ pin.created.strftime("%Y-%m-%d %H:%M") if pin.created }}</td>
+            <td>{{ pin.created.strftime("%Y-%m-%d") if pin.created }}</td>
             <td>
               <input form="edit-{{ pin.id }}" name="location" value="{{ pin.location }}"
                      required maxlength="200" aria-label="Location of pin {{ pin.id }}">
@@ -39,17 +68,19 @@
               <input form="edit-{{ pin.id }}" name="nickname" value="{{ pin.nickname or '' }}"
                      maxlength="50" aria-label="Nickname of pin {{ pin.id }}">
             </td>
-            <td class="coords">{{ "%.2f, %.2f" | format(pin.latitude, pin.longitude) }}</td>
+            <td class="country">
+              {%- if pin.country is none %}<span class="muted">not checked</span>
+              {%- elif pin.country %}{{ pin.country }}
+              {%- else %}<span class="muted">none</span>{% endif -%}
+            </td>
+            <td class="flags">
+              {% for reason in reasons %}<span class="flag">{{ reason }}</span>{% endfor %}
+            </td>
             <td class="actions">
               <form method="post" id="edit-{{ pin.id }}"
                     action="{{ url_for('admin.update_pin', pin_id=pin.id) }}">
                 <input type="hidden" name="csrf" value="{{ csrf }}">
                 <button type="submit">Save</button>
-              </form>
-              <form method="post" class="delete-form"
-                    action="{{ url_for('admin.delete_pin', pin_id=pin.id) }}">
-                <input type="hidden" name="csrf" value="{{ csrf }}">
-                <button type="submit" class="danger">Delete</button>
               </form>
             </td>
           </tr>

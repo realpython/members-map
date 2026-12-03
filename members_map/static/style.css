@@ -160,7 +160,7 @@ body.admin-page {
   vertical-align: middle;
 }
 
-.admin-page td input {
+.admin-page td input:not([type="checkbox"]) {
   width: 100%;
   min-width: 10rem;
 }
@@ -168,11 +168,6 @@ body.admin-page {
 .admin-page .coords {
   white-space: nowrap;
   color: #555;
-}
-
-.admin-page .actions {
-  display: flex;
-  gap: 0.4rem;
 }
 
 .admin-page .actions button {
@@ -227,4 +222,58 @@ dialog ul {
 dialog form {
   margin-top: 1rem;
   text-align: right;
+}
+
+.admin-page .toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.admin-page select {
+  padding: 0.4rem 0.5rem;
+  font: inherit;
+  border: 1px solid #bbb;
+  border-radius: 4px;
+}
+
+.admin-page .notice {
+  padding: 0.5rem 0.75rem;
+  font-size: 0.9rem;
+  background: #fff8e1;
+  border: 1px solid #f0d58c;
+  border-radius: 4px;
+}
+
+.admin-page tr.flagged {
+  background: #fff4f4;
+}
+
+.admin-page .flag {
+  display: inline-block;
+  margin: 0 0.25rem 0.15rem 0;
+  padding: 0.05rem 0.4rem;
+  font-size: 0.75rem;
+  color: #8c0019;
+  background: #fde2e4;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.admin-page .muted {
+  color: #888;
+}
+
+.admin-page .country {
+  white-space: nowrap;
+}
+
+.admin-page th:first-child,
+.admin-page td:first-child {
+  width: 1%;
+}
+
+.admin-page th {
+  white-space: nowrap;
 }

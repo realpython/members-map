@@ -7,6 +7,9 @@ CREATE TABLE IF NOT EXISTS data (
     nickname TEXT
 );
 
+-- NULL: not checked yet. Empty: checked, and not in any country.
+ALTER TABLE data ADD COLUMN IF NOT EXISTS country TEXT;
+
 -- Pins are stored at about 10 km precision (see geo.PRECISION). This also
 -- rounds pins added before that rule existed. It's idempotent, so it runs
 -- on every release.

@@ -109,45 +109,63 @@ def test_edit_pin_rejects_empty_location(admin_app, client, add_pin, csrf):
     assert pins(admin_app)[0].location == "Berlin, Germany"
 
 
-def test_delete_pin(admin_app, client, add_pin, csrf):
-    add_pin(location="Berlin")
-    add_pin(location="Lima")
-    berlin, _ = pins(admin_app)
+def test_delete_selected_pins(admin_app, client, add_pin, csrf):
+    for location in ("Berlin", "Lima", "Oslo"):
+        add_pin(location=location)
+    berlin, lima, _ = pins(admin_app)
 
     response = client.post(
-        f"/admin/pins/{berlin.id}/delete",
-        data={"csrf": csrf},
+        "/admin/pins/delete",
+        data={"csrf": csrf, "id": [berlin.id, lima.id]},
         headers=auth(),
         follow_redirects=True,
     )
 
-    assert f"Pin {berlin.id} deleted" in response.text
-    assert [p.location for p in pins(admin_app)] == ["Lima"]
+    assert "Deleted 2 pins" in response.text
+    assert [p.location for p in pins(admin_app)] == ["Oslo"]
 
 
-def test_delete_missing_pin(admin_app, client, csrf):
+def test_delete_nothing_selected(admin_app, client, add_pin, csrf):
+    add_pin()
+
     response = client.post(
-        "/admin/pins/999/delete",
-        data={"csrf": csrf},
+        "/admin/pins/delete",
+        data={"csrf": csrf, "id": ["", "abc"]},
         headers=auth(),
         follow_redirects=True,
     )
 
-    assert "doesn&#39;t exist anymore" in response.text
+    assert "No pins selected" in response.text
+    assert len(pins(admin_app)) == 1
 
 
 @pytest.mark.parametrize("token", [None, "forged"])
 def test_posts_require_csrf_token(admin_app, client, add_pin, csrf, token):
     add_pin()
     [pin] = pins(admin_app)
-    data = {"csrf": token} if token else {}
+    data = {"id": pin.id, **({"csrf": token} if token else {})}
 
-    response = client.post(
-        f"/admin/pins/{pin.id}/delete", data=data, headers=auth()
-    )
+    response = client.post("/admin/pins/delete", data=data, headers=auth())
 
     assert response.status_code == 400
     assert len(pins(admin_app)) == 1
+
+
+def test_admin_shows_flags_and_unchecked_notice(admin_app, client, add_pin):
+    add_pin(location="Atlantic", country="")
+    add_pin(location="Berlin", country="Germany")
+    add_pin(location="Berlin", country="Germany")
+    add_pin(location="Lima", nickname="www.spam.example", country="Peru")
+    add_pin(location="Oslo")
+
+    html = client.get("/admin/", headers=auth()).text
+
+    assert "Flagged (3)" in html
+    assert "Not in a country (1)" in html
+    assert "Duplicate (1)" in html
+    assert "Contains a link (1)" in html
+    assert "Pins not checked for a country yet: 1." in html
+    assert 'data-flags="not in a country"' in html
 
 
 def test_export_json(admin_app, client, add_pin):

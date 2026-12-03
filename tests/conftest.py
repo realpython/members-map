@@ -34,8 +34,14 @@ def client(app):
 
 @pytest.fixture
 def add_pin(app):
-    def _add(location="Berlin, Germany", lat=52.5, lng=13.4, nickname=None):
+    def _add(
+        location="Berlin, Germany",
+        lat=52.5,
+        lng=13.4,
+        nickname=None,
+        country=None,
+    ):
         with app.app_context():
-            db.add_pin(db.Pin(location, lat, lng, nickname))
+            db.add_pin(db.Pin(location, lat, lng, nickname, country))
 
     return _add

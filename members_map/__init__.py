@@ -7,7 +7,7 @@ from pathlib import Path
 
 from flask import Flask
 
-from members_map import admin, db, views
+from members_map import admin, checks, db, views
 
 log = logging.getLogger(__name__)
 
@@ -28,6 +28,7 @@ def create_app(config: dict | None = None) -> Flask:
 
     logging.basicConfig(level=logging.INFO)
     db.init_app(app)
+    checks.init_app(app)
     app.register_blueprint(views.bp)
     app.register_blueprint(admin.bp)
 

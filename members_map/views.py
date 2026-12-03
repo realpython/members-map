@@ -44,25 +44,19 @@ def _browser_coords() -> tuple[float, float] | None:
     return lat, lng
 
 
-def _resolve(location: str) -> tuple[str, float, float] | str:
-    """Return (label, lat, lng) for the submitted form, or an error."""
+def _resolve(location: str) -> geo.Place | str:
+    """Return the Place for the submitted form, or an error message."""
     coords = _browser_coords()
     if coords:
         # Name the place before fuzzing: rounding a coastal town to 10 km
         # can land out at sea
-        label = geo.place_name(*coords)
-        if label is None:
-            return NOT_ON_LAND
-        return (label, *geo.fuzz(*coords))
+        return geo.reverse(*coords) or NOT_ON_LAND
     if not location:
         return "Please enter a city and country."
-    coords = geo.geocode(location)
-    if coords is None:
-        return (
-            "We couldn't find that place. Please enter a city and country, "
-            "like Vancouver, Canada."
-        )
-    return (location, *geo.fuzz(*coords))
+    return geo.geocode(location) or (
+        "We couldn't find that place. Please enter a city and country, "
+        "like Vancouver, Canada."
+    )
 
 
 @bp.post("/")
@@ -94,8 +88,8 @@ def add_location():
     if isinstance(result, str):
         flash(result, "error")
     else:
-        label, lat, lng = result
-        db.add_pin(db.Pin(label, lat, lng, nickname))
-        log.info("New location: %r (%s, %s)", label, lat, lng)
+        lat, lng = geo.fuzz(result.latitude, result.longitude)
+        db.add_pin(db.Pin(result.name, lat, lng, nickname, result.country))
+        log.info("New location: %r (%s, %s)", result.name, lat, lng)
         flash("Your location was added to the map.", "success")
     return redirect(url_for("map.index"))

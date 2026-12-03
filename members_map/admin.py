@@ -14,7 +14,7 @@ from flask import (
     url_for,
 )
 
-from members_map import db, forms
+from members_map import checks, db, forms
 
 log = logging.getLogger(__name__)
 bp = Blueprint("admin", __name__, url_prefix="/admin")
@@ -42,9 +42,17 @@ def require_password():
 @bp.get("/")
 def pins():
     all_pins = db.all_pins()
+    flags = checks.flag_pins(all_pins)
+    counts = {
+        flag: sum(flag in reasons for reasons in flags.values())
+        for flag in checks.FLAGS
+    }
     return render_template(
         "admin.html",
         pins=list(reversed(all_pins)),
+        flags=flags,
+        counts=counts,
+        unchecked=sum(p.country is None for p in all_pins),
         csrf=forms.csrf_token(),
     )
 
@@ -66,13 +74,15 @@ def update_pin(pin_id: int):
     return redirect(url_for("admin.pins"))
 
 
-@bp.post("/pins/<int:pin_id>/delete")
-def delete_pin(pin_id: int):
-    if db.delete_pin(pin_id):
-        log.info("Admin deleted pin %s", pin_id)
-        flash(f"Pin {pin_id} deleted.", "success")
-    else:
-        flash(f"Pin {pin_id} doesn't exist anymore.", "error")
+@bp.post("/pins/delete")
+def delete_pins():
+    ids = [int(i) for i in request.form.getlist("id") if i.isdigit()]
+    if not ids:
+        flash("No pins selected.", "error")
+        return redirect(url_for("admin.pins"))
+    deleted = db.delete_pins(ids)
+    log.info("Admin deleted pins %s", ids)
+    flash(f"Deleted {deleted} pin{'' if deleted == 1 else 's'}.", "success")
     return redirect(url_for("admin.pins"))
 
 
@@ -86,6 +96,7 @@ def export_json():
             "latitude": p.latitude,
             "longitude": p.longitude,
             "nickname": p.nickname,
+            "country": p.country,
         }
         for p in db.all_pins()
     ]

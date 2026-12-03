@@ -48,6 +48,20 @@ from `.python-version`. The `release` phase in the `Procfile` runs
 $ git push heroku master
 ```
 
+## Admin and cleanup
+
+`/admin/` lists every pin with flags for ones that look wrong: not in any
+country (out at sea), duplicates of an older pin, and links in the location
+or nickname. Filter by flag, select, and delete in bulk.
+
+New pins store their country when they're added. To check older pins, run
+this once (it calls Nominatim about once per second, and can be stopped and
+rerun):
+
+```console
+$ heroku run -a members-map flask --app members_map check-pins
+```
+
 ## Privacy
 
 Pins are stored at one decimal place (about 11 km). The server rounds every
