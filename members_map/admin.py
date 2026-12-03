@@ -59,8 +59,8 @@ def pins():
 
 @bp.post("/pins/<int:pin_id>")
 def update_pin(pin_id: int):
-    location = request.form.get("location", "").strip()
-    nickname = forms.clean_nickname(request.form.get("nickname"))
+    location = forms.clean_text(request.form.get("location"))
+    nickname = forms.clean_text(request.form.get("nickname")) or None
     error = forms.validation_error(location, nickname)
     if not location:
         error = "Location can't be empty."

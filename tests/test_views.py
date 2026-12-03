@@ -141,7 +141,9 @@ def test_geocoder_down(app, client, geocode):
     ("data", "message"),
     [
         ({"location": ""}, "Please enter a city and country"),
-        ({"location": "x" * 201}, "That location is too long"),
+        ({"location": "x" * 201}, "Location can be at most 200"),
+        ({"location": "Oslo", "nickname": "see www.spam.example"}, "links"),
+        ({"location": "Oslo", "nickname": "a@b.example"}, "email address"),
         ({"location": "Oslo", "nickname": "n" * 51}, "at most 50"),
     ],
 )

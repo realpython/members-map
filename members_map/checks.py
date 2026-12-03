@@ -1,4 +1,3 @@
-import re
 import time
 from collections.abc import Iterable
 
@@ -6,16 +5,13 @@ import click
 from flask import Flask
 from flask.cli import with_appcontext
 
-from members_map import db, geo
+from members_map import db, forms, geo
 
 NOT_IN_COUNTRY = "not in a country"
 DUPLICATE = "duplicate"
 LINK = "contains a link"
 FLAGS = (NOT_IN_COUNTRY, DUPLICATE, LINK)
 
-LINK_PATTERN = re.compile(
-    r"https?://|www\.|\.(com|net|org|io|ru|xyz|info|biz)\b", re.IGNORECASE
-)
 
 # Nominatim allows at most one request per second
 NOMINATIM_DELAY = 1.1
@@ -37,7 +33,7 @@ def flag_pins(pins: Iterable[db.Pin]) -> dict[int, list[str]]:
         if key in seen:
             reasons.append(DUPLICATE)
         seen.add(key)
-        if LINK_PATTERN.search(f"{pin.location} {pin.nickname or ''}"):
+        if forms.LINK_PATTERN.search(f"{pin.location} {pin.nickname or ''}"):
             reasons.append(LINK)
         if reasons:
             flags[pin.id] = reasons
