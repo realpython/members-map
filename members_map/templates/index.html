@@ -1,18 +1,20 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Real Python Community Map</title>
+{% extends "base.html" %}
+
+{% block head %}
   <link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='vendor/MarkerCluster.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='vendor/MarkerCluster.Default.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-</head>
-<body>
+{% endblock %}
+
+{% block body_class %}map-page{% endblock %}
+
+{% block body %}
   <header>
-    <h1>Real Python Community Map</h1>
-    <form method="post" action="{{ url_for('map.index') }}">
+    <h1>
+      Real Python Community Map
+      <span class="count">{{ "{:,}".format(pins | length) }} Pythonistas on the map</span>
+    </h1>
+    <form method="post" action="{{ url_for('map.index') }}" id="add-form">
       <label>
         <span>City and country</span>
         <input name="location" required maxlength="200"
@@ -22,17 +24,76 @@
         <span>Nickname <span class="optional">(optional)</span></span>
         <input name="nickname" maxlength="50">
       </label>
+      <label class="honeypot" aria-hidden="true">
+        Website <input name="website" tabindex="-1" autocomplete="off">
+      </label>
+      <input type="hidden" name="lat">
+      <input type="hidden" name="lng">
       <button type="submit">Add my location</button>
+      <button type="button" class="secondary" id="use-my-location" hidden>
+        Use my current location
+      </button>
     </form>
-    {% for category, message in get_flashed_messages(with_categories=true) %}
-      <p class="flash flash-{{ category }}" role="status">{{ message }}</p>
-    {% endfor %}
+    <p class="hint">
+      Pins are rounded to about 10&nbsp;km, so nobody can see where exactly you live.
+      <button type="button" class="link" id="privacy-open">How we handle your data</button>
+    </p>
+    <p class="flash" id="geo-status" role="status" hidden></p>
+    {% include "_flashes.html" %}
   </header>
+  <dialog id="privacy" aria-labelledby="privacy-title">
+    <h2 id="privacy-title">Your privacy on the community map</h2>
+    <p>
+      This map shows where Real Python community members are around the
+      world. Adding yourself is optional, and you can ask us to remove or
+      change your pin at any time.
+    </p>
+    <h3>What we store</h3>
+    <ul>
+      <li>
+        <strong>An approximate location.</strong> Coordinates are rounded to
+        one decimal place, which is roughly 10&nbsp;km. That's enough to show
+        your town, but not your street or your home.
+      </li>
+      <li><strong>A place name</strong>, like "Vancouver, Canada".</li>
+      <li><strong>A nickname</strong>, only if you enter one.</li>
+      <li><strong>When the pin was added.</strong></li>
+    </ul>
+    <p>
+      We don't store your name, email address, IP address, or anything that
+      links a pin to your Real Python account.
+    </p>
+    <h3>"Use my current location"</h3>
+    <p>
+      Your browser asks for permission first. It rounds your coordinates
+      to about 1&nbsp;km before sending them, so we never see your exact
+      position. We use them once to look up your town name, then store
+      the pin rounded to about 10&nbsp;km like every other pin.
+    </p>
+    <h3>Services we use</h3>
+    <p>
+      Map images come from
+      <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>,
+      and place names are looked up with OpenStreetMap's Nominatim service.
+      Like any website, their servers see your IP address when your browser
+      loads map tiles. The only cookie we set remembers the "location added"
+      message between page loads.
+    </p>
+    <h3>Removing your pin</h3>
+    <p>
+      Pins aren't tied to accounts, so contact us at
+      <a href="https://realpython.com/contact/">realpython.com/contact</a>
+      with the place and nickname you used, and we'll remove it.
+    </p>
+    <form method="dialog">
+      <button type="submit">Got it</button>
+    </form>
+  </dialog>
+
   <main id="map" aria-label="Map of community members"></main>
 
   <script src="{{ url_for('static', filename='vendor/leaflet.js') }}"></script>
   <script src="{{ url_for('static', filename='vendor/leaflet.markercluster.js') }}"></script>
   <script id="pins" type="application/json">{{ pins | tojson }}</script>
   <script src="{{ url_for('static', filename='map.js') }}"></script>
-</body>
-</html>
+{% endblock %}

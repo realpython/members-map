@@ -1,11 +1,10 @@
-import base64
 import hashlib
 import json
 from pathlib import Path
 
 import pytest
 
-from members_map import db, views
+from members_map import db, geo
 
 
 @pytest.fixture
@@ -18,9 +17,11 @@ def geocode(monkeypatch):
         value = result["value"]
         if isinstance(value, Exception):
             raise value
-        return value
+        if value is None:
+            return None
+        return geo.Place(location, "Canada", *value)
 
-    monkeypatch.setattr(views, "geocode", fake)
+    monkeypatch.setattr(geo, "geocode", fake)
     fake.calls = calls
     fake.result = result
     return fake
@@ -95,9 +96,14 @@ def test_add_location(app, client, geocode):
     assert "Your location was added" in response.text
     assert geocode.calls == ["Vancouver, Canada"]
     with app.app_context():
-        assert db.all_pins() == [
-            db.Pin("Vancouver, Canada", 49.28, -123.12, "Dan")
-        ]
+        [pin] = db.all_pins()
+    assert (pin.location, pin.latitude, pin.longitude, pin.nickname) == (
+        "Vancouver, Canada",
+        49.3,
+        -123.1,
+        "Dan",
+    )
+    assert pin.country == "Canada"
 
 
 def test_add_location_without_nickname_stores_null(app, client, geocode):
@@ -114,13 +120,13 @@ def test_location_not_found(app, client, geocode):
         "/", data={"location": "Nowhere"}, follow_redirects=True
     )
 
-    assert "Location not found" in response.text
+    assert "couldn&#39;t find that place" in response.text
     with app.app_context():
         assert db.all_pins() == []
 
 
 def test_geocoder_down(app, client, geocode):
-    geocode.result["value"] = views.GeocodingUnavailable()
+    geocode.result["value"] = geo.GeocodingUnavailable()
 
     response = client.post(
         "/", data={"location": "Oslo"}, follow_redirects=True
@@ -146,34 +152,133 @@ def test_invalid_input_is_rejected(client, geocode, data, message):
     assert geocode.calls == []
 
 
-def test_export_is_hidden_without_password(client):
-    assert client.get("/export/json").status_code == 404
+def test_page_shows_member_count(client, add_pin):
+    for _ in range(3):
+        add_pin()
+
+    assert "3 Pythonistas on the map" in client.get("/").text
 
 
-def auth_header(password: str) -> dict:
-    token = base64.b64encode(f"export:{password}".encode()).decode()
-    return {"Authorization": f"Basic {token}"}
+def test_typed_location_is_rounded(app, client, geocode):
+    geocode.result["value"] = (49.2827291, -123.1207375)
+
+    client.post("/", data={"location": "1 Main St, Vancouver"})
+
+    with app.app_context():
+        [pin] = db.all_pins()
+    assert (pin.latitude, pin.longitude) == (49.3, -123.1)
 
 
-def test_export_requires_password(app, client):
-    app.config["EXPORT_PASSWORD"] = "s3cret"
+@pytest.fixture
+def reverse(monkeypatch):
+    calls = []
 
-    assert client.get("/export/json").status_code == 401
-    assert (
-        client.get("/export/json", headers=auth_header("wrong")).status_code
-        == 401
+    def fake(lat, lng):
+        calls.append((lat, lng))
+        return geo.Place("Vancouver, Canada", "Canada", 49.2609, -123.1139)
+
+    monkeypatch.setattr(geo, "reverse", fake)
+    fake.calls = calls
+    return fake
+
+
+def test_browser_location_is_rounded_and_named(app, client, geocode, reverse):
+    response = client.post(
+        "/",
+        data={"lat": "49.2827291", "lng": "-123.1207375", "nickname": "Dan"},
+        follow_redirects=True,
     )
 
+    assert "Your location was added" in response.text
+    assert reverse.calls == [(49.2827291, -123.1207375)]
+    assert geocode.calls == []
+    with app.app_context():
+        [pin] = db.all_pins()
+    assert (pin.location, pin.latitude, pin.longitude, pin.nickname) == (
+        "Vancouver, Canada",
+        49.3,
+        -123.1,
+        "Dan",
+    )
+    assert pin.country == "Canada"
 
-def test_export_json(app, client, add_pin):
-    app.config["EXPORT_PASSWORD"] = "s3cret"
-    add_pin(nickname="Ada")
 
-    response = client.get("/export/json", headers=auth_header("s3cret"))
+def test_browser_location_at_sea_is_rejected(app, client, monkeypatch):
+    monkeypatch.setattr(geo, "reverse", lambda lat, lng: None)
 
-    assert response.status_code == 200
-    assert "attachment" in response.headers["Content-Disposition"]
-    assert response.get_json() == [
-        ["location", "latitude", "longitude", "nickname"],
-        [["Berlin, Germany", 52.5, 13.4, "Ada"]],
-    ]
+    response = client.post(
+        "/", data={"lat": "0.04", "lng": "-160.01"}, follow_redirects=True
+    )
+
+    assert "doesn&#39;t seem to be in a country" in response.text
+    with app.app_context():
+        assert db.all_pins() == []
+
+
+@pytest.mark.parametrize(
+    "coords",
+    [
+        {"lat": "91", "lng": "0"},
+        {"lat": "0", "lng": "181"},
+        {"lat": "nan", "lng": "0"},
+        {"lat": "abc", "lng": "0"},
+        {"lat": "10"},
+    ],
+)
+def test_invalid_browser_coords_fall_back_to_typed_location(
+    app, client, geocode, reverse, coords
+):
+    client.post("/", data={"location": "Oslo", **coords})
+
+    assert reverse.calls == []
+    assert geocode.calls == ["Oslo"]
+
+
+def test_honeypot_submission_is_dropped(app, client, geocode):
+    response = client.post(
+        "/",
+        data={"location": "Oslo", "website": "http://spam.example"},
+        follow_redirects=True,
+    )
+
+    assert "Your location was added" in response.text
+    assert geocode.calls == []
+    with app.app_context():
+        assert db.all_pins() == []
+
+
+def test_browser_location_needs_the_geocoder(app, client, monkeypatch):
+    def down(lat, lng):
+        raise geo.GeocodingUnavailable
+
+    monkeypatch.setattr(geo, "reverse", down)
+
+    response = client.post(
+        "/", data={"lat": "52.52", "lng": "13.38"}, follow_redirects=True
+    )
+
+    assert "try again in a few minutes" in response.text
+    with app.app_context():
+        assert db.all_pins() == []
+
+
+def test_privacy_explainer_is_on_the_page(client):
+    html = client.get("/").text
+
+    assert '<dialog id="privacy"' in html
+    assert "How we handle your data" in html
+
+
+def test_init_db_rounds_existing_pins(app):
+    with app.app_context():
+        conn = db.get_db()
+        conn.execute(
+            "INSERT INTO data (location, latitude, longitude, created)"
+            " VALUES ('Old pin', 49.2827291, -123.1207375, now())"
+        )
+        conn.commit()
+
+        db.init_db()
+
+        [pin] = db.all_pins()
+    assert (pin.latitude, pin.longitude) == pytest.approx((49.3, -123.1))
