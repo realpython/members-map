@@ -87,3 +87,144 @@ button:hover {
   flex: 1;
   min-height: 300px;
 }
+
+.count {
+  margin-left: 0.5rem;
+  font-size: 0.9rem;
+  font-weight: normal;
+  color: #555;
+}
+
+button.secondary {
+  color: #377ba8;
+  background: #fff;
+  border: 1px solid #377ba8;
+}
+
+button.secondary:hover {
+  background: #eef5fa;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+button.danger {
+  background: #b00020;
+}
+
+button.danger:hover {
+  background: #8c0019;
+}
+
+.hint {
+  margin: 0.5rem 0 0;
+  font-size: 0.8rem;
+  color: #666;
+}
+
+.honeypot {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+body.admin-page {
+  display: block;
+  height: auto;
+}
+
+.admin-page main {
+  padding: 0 1rem 2rem;
+}
+
+.admin-page input[type="search"] {
+  width: 24rem;
+}
+
+.admin-page table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  background: #fff;
+}
+
+.admin-page th,
+.admin-page td {
+  padding: 0.3rem 0.5rem;
+  border-bottom: 1px solid #ddd;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.admin-page td input {
+  width: 100%;
+  min-width: 10rem;
+}
+
+.admin-page .coords {
+  white-space: nowrap;
+  color: #555;
+}
+
+.admin-page .actions {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.admin-page .actions button {
+  padding: 0.3rem 0.7rem;
+  font-size: 0.85rem;
+}
+
+button.link {
+  padding: 0;
+  font-size: inherit;
+  font-weight: normal;
+  color: #377ba8;
+  background: none;
+  text-decoration: underline;
+}
+
+button.link:hover {
+  background: none;
+  color: #2c6489;
+}
+
+dialog {
+  max-width: 36rem;
+  max-height: 85vh;
+  padding: 1.25rem 1.5rem;
+  border: 0;
+  border-radius: 8px;
+  box-shadow: 0 10px 40px rgb(0 0 0 / 25%);
+  line-height: 1.45;
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 40%);
+}
+
+dialog h2 {
+  margin-top: 0;
+  font-size: 1.25rem;
+  color: #377ba8;
+}
+
+dialog h3 {
+  margin: 1rem 0 0.25rem;
+  font-size: 1rem;
+}
+
+dialog p,
+dialog ul {
+  margin: 0.25rem 0;
+}
+
+dialog form {
+  margin-top: 1rem;
+  text-align: right;
+}

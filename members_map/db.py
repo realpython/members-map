@@ -14,6 +14,11 @@ class Pin:
     latitude: float
     longitude: float
     nickname: str | None
+    id: int | None = None
+    created: datetime | None = None
+
+
+PIN_COLUMNS = "location, latitude, longitude, nickname, id, created"
 
 
 def get_db() -> psycopg.Connection:
@@ -38,8 +43,7 @@ def init_db() -> None:
 def all_pins() -> list[Pin]:
     with get_db().cursor(row_factory=class_row(Pin)) as cur:
         return cur.execute(
-            "SELECT location, latitude, longitude, nickname"
-            " FROM data ORDER BY id"
+            f"SELECT {PIN_COLUMNS} FROM data ORDER BY id"
         ).fetchall()
 
 
@@ -57,6 +61,23 @@ def add_pin(pin: Pin) -> None:
         ),
     )
     conn.commit()
+
+
+def update_pin(pin_id: int, location: str, nickname: str | None) -> bool:
+    conn = get_db()
+    cur = conn.execute(
+        "UPDATE data SET location = %s, nickname = %s WHERE id = %s",
+        (location, nickname, pin_id),
+    )
+    conn.commit()
+    return cur.rowcount == 1
+
+
+def delete_pin(pin_id: int) -> bool:
+    conn = get_db()
+    cur = conn.execute("DELETE FROM data WHERE id = %s", (pin_id,))
+    conn.commit()
+    return cur.rowcount == 1
 
 
 @click.command("init-db")

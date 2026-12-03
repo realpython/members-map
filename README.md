@@ -35,7 +35,7 @@ $ uv run ruff check . && uv run ruff format --check .
 | --- | --- |
 | `DATABASE_URL` | Postgres connection URL (set by Heroku Postgres) |
 | `SECRET_KEY` | Signs the session cookie used for flash messages |
-| `EXPORT_PASSWORD` | Enables `/export/json` behind HTTP basic auth (any username). Unset means the endpoint returns 404 |
+| `ADMIN_PASSWORD` | Enables the admin page at `/admin/` (HTTP basic auth, any username): edit, delete and export pins. Unset means `/admin/` returns 404 |
 
 ## Deployment
 
@@ -47,6 +47,13 @@ from `.python-version`. The `release` phase in the `Procfile` runs
 ```console
 $ git push heroku master
 ```
+
+## Privacy
+
+Pins are stored at one decimal place (about 11 km). The server rounds every
+new pin, the "Use my current location" button rounds in the browser too, and
+the release phase rounds any older pins (`schema.sql`). The explainer on the
+map page describes this to members; keep it in sync if anything changes.
 
 ## Tile usage
 

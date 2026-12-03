@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+
+{% block title %}Admin · Real Python Community Map{% endblock %}
+{% block body_class %}admin-page{% endblock %}
+
+{% block body %}
+  <header>
+    <h1>Community Map admin <span class="count">{{ "{:,}".format(pins | length) }} pins</span></h1>
+    <p>
+      <a href="{{ url_for('map.index') }}">View the map</a> ·
+      <a href="{{ url_for('admin.export_json') }}">Download all pins as JSON</a>
+    </p>
+    <input type="search" id="filter" placeholder="Filter by location or nickname"
+           aria-label="Filter pins" autofocus>
+    {% include "_flashes.html" %}
+  </header>
+  <main>
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Added (UTC)</th>
+          <th>Location</th>
+          <th>Nickname</th>
+          <th>Lat, lng</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for pin in pins %}
+          <tr data-search="{{ (pin.location ~ ' ' ~ (pin.nickname or '')) | lower }}">
+            <td>{{ pin.id }}</td>
+            <td>{{ pin.created.strftime("%Y-%m-%d %H:%M") if pin.created }}</td>
+            <td>
+              <input form="edit-{{ pin.id }}" name="location" value="{{ pin.location }}"
+                     required maxlength="200" aria-label="Location of pin {{ pin.id }}">
+            </td>
+            <td>
+              <input form="edit-{{ pin.id }}" name="nickname" value="{{ pin.nickname or '' }}"
+                     maxlength="50" aria-label="Nickname of pin {{ pin.id }}">
+            </td>
+            <td class="coords">{{ "%.2f, %.2f" | format(pin.latitude, pin.longitude) }}</td>
+            <td class="actions">
+              <form method="post" id="edit-{{ pin.id }}"
+                    action="{{ url_for('admin.update_pin', pin_id=pin.id) }}">
+                <input type="hidden" name="csrf" value="{{ csrf }}">
+                <button type="submit">Save</button>
+              </form>
+              <form method="post" class="delete-form"
+                    action="{{ url_for('admin.delete_pin', pin_id=pin.id) }}">
+                <input type="hidden" name="csrf" value="{{ csrf }}">
+                <button type="submit" class="danger">Delete</button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </main>
+  <script src="{{ url_for('static', filename='admin.js') }}"></script>
+{% endblock %}

@@ -22,3 +22,54 @@
   }
   map.addLayer(cluster);
 })();
+
+(function () {
+  "use strict";
+
+  const button = document.getElementById("use-my-location");
+  const form = document.getElementById("add-form");
+  const status = document.getElementById("geo-status");
+  if (!navigator.geolocation) return;
+  button.hidden = false;
+
+  function round(value) {
+    return Math.round(value * 10) / 10;
+  }
+
+  function showStatus(message) {
+    status.textContent = message;
+    status.hidden = false;
+  }
+
+  button.addEventListener("click", () => {
+    button.disabled = true;
+    showStatus("Finding your location…");
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        form.elements.lat.value = round(position.coords.latitude);
+        form.elements.lng.value = round(position.coords.longitude);
+        showStatus("Adding your approximate location…");
+        form.submit();
+      },
+      () => {
+        button.disabled = false;
+        showStatus(
+          "We couldn't get your location. Please type your city instead.",
+        );
+      },
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 },
+    );
+  });
+})();
+
+(function () {
+  "use strict";
+
+  const dialog = document.getElementById("privacy");
+  document
+    .getElementById("privacy-open")
+    .addEventListener("click", () => dialog.showModal());
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog) dialog.close();
+  });
+})();

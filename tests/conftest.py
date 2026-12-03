@@ -16,7 +16,7 @@ def app():
             "TESTING": True,
             "DATABASE_URL": TEST_DATABASE_URL,
             "SECRET_KEY": "test",
-            "EXPORT_PASSWORD": None,
+            "ADMIN_PASSWORD": None,
         }
     )
     with app.app_context():

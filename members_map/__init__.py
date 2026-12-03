@@ -7,7 +7,7 @@ from pathlib import Path
 
 from flask import Flask
 
-from members_map import db, views
+from members_map import admin, db, views
 
 log = logging.getLogger(__name__)
 
@@ -17,7 +17,7 @@ def create_app(config: dict | None = None) -> Flask:
     app.config.from_mapping(
         DATABASE_URL=os.environ.get("DATABASE_URL"),
         SECRET_KEY=os.environ.get("SECRET_KEY"),
-        EXPORT_PASSWORD=os.environ.get("EXPORT_PASSWORD"),
+        ADMIN_PASSWORD=os.environ.get("ADMIN_PASSWORD"),
     )
     if config:
         app.config.from_mapping(config)
@@ -29,6 +29,7 @@ def create_app(config: dict | None = None) -> Flask:
     logging.basicConfig(level=logging.INFO)
     db.init_app(app)
     app.register_blueprint(views.bp)
+    app.register_blueprint(admin.bp)
 
     @cache
     def static_version(filename: str) -> str:
