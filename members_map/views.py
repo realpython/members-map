@@ -67,8 +67,8 @@ def add_location():
         flash("Your location was added to the map.", "success")
         return redirect(url_for("map.index"))
 
-    location = request.form.get("location", "").strip()
-    nickname = forms.clean_nickname(request.form.get("nickname"))
+    location = forms.clean_text(request.form.get("location"))
+    nickname = forms.clean_text(request.form.get("nickname")) or None
 
     if error := forms.validation_error(location, nickname):
         flash(error, "error")
