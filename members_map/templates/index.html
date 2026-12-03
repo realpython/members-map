@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Real Python Community Map</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/MarkerCluster.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/MarkerCluster.Default.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header>
+    <h1>Real Python Community Map</h1>
+    <form method="post" action="{{ url_for('map.index') }}">
+      <label>
+        <span>City and country</span>
+        <input name="location" required maxlength="200"
+               placeholder="e.g. Vancouver, Canada">
+      </label>
+      <label>
+        <span>Nickname <span class="optional">(optional)</span></span>
+        <input name="nickname" maxlength="50">
+      </label>
+      <button type="submit">Add my location</button>
+    </form>
+    {% for category, message in get_flashed_messages(with_categories=true) %}
+      <p class="flash flash-{{ category }}" role="status">{{ message }}</p>
+    {% endfor %}
+  </header>
+  <main id="map" aria-label="Map of community members"></main>
+
+  <script src="{{ url_for('static', filename='vendor/leaflet.js') }}"></script>
+  <script src="{{ url_for('static', filename='vendor/leaflet.markercluster.js') }}"></script>
+  <script id="pins" type="application/json">{{ pins | tojson }}</script>
+  <script src="{{ url_for('static', filename='map.js') }}"></script>
+</body>
+</html>
