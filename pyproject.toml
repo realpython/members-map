@@ -1,0 +1,31 @@
+[project]
+name = "members-map"
+version = "2.0.0"
+description = "Real Python Community Members Map"
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = [
+    "flask>=3.1",
+    "geopy>=2.5",
+    "gunicorn>=25",
+    "psycopg[binary]>=3.3",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9",
+    "ruff>=0.17",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 79
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
