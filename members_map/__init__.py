@@ -1,6 +1,9 @@
+import hashlib
 import logging
 import os
 import secrets
+from functools import cache
+from pathlib import Path
 
 from flask import Flask
 
@@ -26,6 +29,17 @@ def create_app(config: dict | None = None) -> Flask:
     logging.basicConfig(level=logging.INFO)
     db.init_app(app)
     app.register_blueprint(views.bp)
+
+    @cache
+    def static_version(filename: str) -> str:
+        path = Path(app.static_folder) / filename
+        return hashlib.sha256(path.read_bytes()).hexdigest()[:12]
+
+    @app.url_defaults
+    def version_static_urls(endpoint: str, values: dict) -> None:
+        # Cloudflare caches /static/ for hours, so changed files need new URLs
+        if endpoint == "static" and "v" not in values:
+            values["v"] = static_version(values["filename"])
 
     @app.after_request
     def set_referrer_policy(response):

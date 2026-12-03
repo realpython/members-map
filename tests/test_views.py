@@ -1,5 +1,7 @@
 import base64
+import hashlib
 import json
+from pathlib import Path
 
 import pytest
 
@@ -61,6 +63,16 @@ def test_tiles_use_https_osm_without_subdomains(client):
 
     assert "https://tile.openstreetmap.org/{z}/{x}/{y}.png" in js
     assert "{s}" not in js
+
+
+def test_static_urls_are_versioned_by_content(app, client):
+    css = (Path(app.static_folder) / "style.css").read_bytes()
+    version = hashlib.sha256(css).hexdigest()[:12]
+
+    html = client.get("/").text
+
+    assert f"/static/style.css?v={version}" in html
+    assert "/static/vendor/leaflet.js?v=" in html
 
 
 def test_referrer_policy_header_sends_origin(client):
