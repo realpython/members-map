@@ -20,27 +20,39 @@ def _geolocator() -> Nominatim:
     return Nominatim(user_agent=USER_AGENT, timeout=5)
 
 
+def _country(result) -> str | None:
+    return result.raw.get("address", {}).get("country") if result else None
+
+
 def geocode(location: str) -> tuple[float, float] | None:
+    """Coordinates for a typed place, or None if it isn't in a country.
+
+    Requiring a country keeps out oceans, seas and other places nobody
+    lives, like "Atlantic Ocean".
+    """
     try:
-        result = _geolocator().geocode(location)
+        result = _geolocator().geocode(location, addressdetails=True)
     except GeopyError as err:
         raise GeocodingUnavailable from err
-    if result is None:
+    if not _country(result):
         return None
     return result.latitude, result.longitude
 
 
 def place_name(lat: float, lng: float) -> str | None:
-    """Town-level name like "Vancouver, Canada" for a coordinate."""
+    """Town-level name like "Vancouver, Canada" for a coordinate.
+
+    None if the coordinate isn't in a country, for example out at sea.
+    """
     try:
         result = _geolocator().reverse(
             (lat, lng), zoom=10, language="en", exactly_one=True
         )
     except GeopyError as err:
         raise GeocodingUnavailable from err
-    if result is None:
+    if not _country(result):
         return None
-    address = result.raw.get("address", {})
+    address = result.raw["address"]
     town = next(
         (
             address[key]
@@ -49,5 +61,4 @@ def place_name(lat: float, lng: float) -> str | None:
         ),
         None,
     )
-    parts = [p for p in (town, address.get("country")) if p]
-    return ", ".join(parts) or None
+    return ", ".join(p for p in (town, address["country"]) if p)

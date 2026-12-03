@@ -32,8 +32,10 @@
   if (!navigator.geolocation) return;
   button.hidden = false;
 
+  // About 1 km: enough for the server to find your town, which it then
+  // stores at about 10 km
   function round(value) {
-    return Math.round(value * 10) / 10;
+    return Math.round(value * 100) / 100;
   }
 
   function showStatus(message) {

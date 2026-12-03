@@ -14,6 +14,10 @@ from members_map import db, forms, geo
 log = logging.getLogger(__name__)
 bp = Blueprint("map", __name__)
 
+NOT_ON_LAND = (
+    "That spot doesn't seem to be in a country. Please type your city instead."
+)
+
 
 def pins_for_map(pins: list[db.Pin]) -> list[dict]:
     return [
@@ -44,18 +48,20 @@ def _resolve(location: str) -> tuple[str, float, float] | str:
     """Return (label, lat, lng) for the submitted form, or an error."""
     coords = _browser_coords()
     if coords:
-        lat, lng = geo.fuzz(*coords)
-        try:
-            label = geo.place_name(lat, lng)
-        except geo.GeocodingUnavailable:
-            log.exception("Reverse geocoding failed for %s, %s", lat, lng)
-            label = None
-        return label or f"{lat}, {lng}", lat, lng
+        # Name the place before fuzzing: rounding a coastal town to 10 km
+        # can land out at sea
+        label = geo.place_name(*coords)
+        if label is None:
+            return NOT_ON_LAND
+        return (label, *geo.fuzz(*coords))
     if not location:
         return "Please enter a city and country."
     coords = geo.geocode(location)
     if coords is None:
-        return "Location not found, please try again."
+        return (
+            "We couldn't find that place. Please enter a city and country, "
+            "like Vancouver, Canada."
+        )
     return (location, *geo.fuzz(*coords))
 
 
