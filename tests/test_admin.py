@@ -151,6 +151,26 @@ def test_posts_require_csrf_token(admin_app, client, add_pin, csrf, token):
     assert len(pins(admin_app)) == 1
 
 
+@pytest.mark.parametrize("data", [{}, {"csrf": ""}])
+@pytest.mark.parametrize("path", ["/admin/pins/delete", "/admin/pins/1"])
+def test_posts_without_session_cookie_are_rejected(
+    admin_app, client, add_pin, path, data
+):
+    # Browsers can leave the session cookie out of a cross-site POST but
+    # still send the saved basic auth login
+    add_pin()
+    [before] = pins(admin_app)
+
+    response = client.post(
+        path,
+        data={"id": before.id, "location": "Hacked", **data},
+        headers=auth(),
+    )
+
+    assert response.status_code == 400
+    assert pins(admin_app) == [before]
+
+
 def test_admin_shows_flags_and_unchecked_notice(admin_app, client, add_pin):
     add_pin(location="Atlantic", country="")
     add_pin(location="Berlin", country="Germany")
